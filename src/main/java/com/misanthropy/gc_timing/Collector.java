@@ -56,13 +56,15 @@ public final class Collector {
             if (GarbageCollectionNotificationInfo.GARBAGE_COLLECTION_NOTIFICATION.equals(n.getType())) {
                 GcInfo gi = GarbageCollectionNotificationInfo.from((CompositeData) n.getUserData()).getGcInfo();
                 MemoryUsage s = gi.getMemoryUsageAfterGc().get("G1 Survivor Space");
-                record(s == null ? 0L : s.getUsed(), gi.getDuration());
+                MemoryUsage o = gi.getMemoryUsageAfterGc().get("G1 Old Gen");
+                record(s == null ? 0L : s.getUsed(), gi.getDuration(), o == null || o.getMax() <= 0L ? 0.0 : (double) o.getUsed() / o.getMax());
             }
         }, null, null);
         return true;
     }
 
-    private static synchronized void record(long survivorBytes, long millis) {
+    private static synchronized void record(long survivorBytes, long millis, double oldFill) {
+        PauseGoal.record(millis, oldFill);
         lastSurvivor = survivorBytes;
         plateau = survivorBytes > PLATEAU_BYTES ? plateau + 1 : 0;
         if (forcing) {

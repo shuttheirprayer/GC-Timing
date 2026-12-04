@@ -2,8 +2,6 @@ package com.misanthropy.gc_timing.mixin;
 
 import com.misanthropy.gc_timing.PosePool;
 import com.mojang.blaze3d.vertex.PoseStack;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Overwrite;
@@ -12,11 +10,11 @@ import org.spongepowered.asm.mixin.Unique;
 
 import java.util.Deque;
 
-@Mixin(value = PoseStack.class, priority = 100, remap = false)
+@Mixin(value = PoseStack.class, priority = 100)
 public abstract class PoseStackMixin {
     @Shadow
     @Final
-    private Deque<PoseStack.Pose> f_85834_;
+    private Deque<PoseStack.Pose> poseStack;
 
     @Unique
     private PoseStack.Pose[] gct$free;
@@ -25,23 +23,24 @@ public abstract class PoseStackMixin {
     private int gct$freeCount;
 
     @Overwrite
-    public void m_85836_() {
-        PoseStack.Pose last = this.f_85834_.getLast();
+    public void pushPose() {
+        PoseStack.Pose last = this.poseStack.getLast();
         PoseStack.Pose next;
         if (this.gct$freeCount > 0) {
             next = this.gct$free[--this.gct$freeCount];
             this.gct$free[this.gct$freeCount] = null;
             next.pose().set(last.pose());
             next.normal().set(last.normal());
+            ((PoseAccessor) (Object) next).gct$setTrustedNormals(((PoseAccessor) (Object) last).gct$trustedNormals());
         } else {
-            next = PoseInvoker.gct$create(new Matrix4f(last.pose()), new Matrix3f(last.normal()));
+            next = last.copy();
         }
-        this.f_85834_.addLast(next);
+        this.poseStack.addLast(next);
     }
 
     @Overwrite
-    public void m_85849_() {
-        PoseStack.Pose top = this.f_85834_.removeLast();
+    public void popPose() {
+        PoseStack.Pose top = this.poseStack.removeLast();
         if (!PosePool.enabled) {
             return;
         }

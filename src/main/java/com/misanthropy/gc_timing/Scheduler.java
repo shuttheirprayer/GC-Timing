@@ -1,8 +1,8 @@
 package com.misanthropy.gc_timing;
 
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 public final class Scheduler {
     public static boolean enabled = true;
@@ -13,15 +13,20 @@ public final class Scheduler {
     }
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
+    public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null) {
+            PauseGoal.once();
+        }
         boolean quiet = mc.screen != null || !mc.isWindowActive();
         Collector.unfelt = quiet;
-        if (mc.screen != null && mc.level == null && mc.getOverlay() == null && GcTiming.GROW_HEAP.get()) {
-            Grow.once();
+        if (mc.screen != null && mc.level == null && mc.getOverlay() == null) {
+            if (GcTiming.GROW_HEAP.get()) {
+                Grow.once();
+            }
+            if (GcTiming.PAUSE_GOAL.get() != 0) {
+                Remark.once();
+            }
         }
         quietTicks = quiet ? quietTicks + 1 : 0;
         if (!enabled || quietTicks < 3 || Collector.busy() || !GcTiming.ENABLED.get()) {
